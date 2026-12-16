@@ -63,6 +63,26 @@
         }
       }
     },
+    "share": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "description": "Sends a card of each worktree's verdict and work report to an address outside this machine, such as the web trigger of the Redpact for Jira app. Unset, nothing leaves this machine. A card holds the repository folder's name, the branch, its commit subjects, the verdict, the failing test names and the report's summary as text; never logs, code or secrets.",
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^(https://|http://(localhost|127\\.0\\.0\\.1)[:/])",
+          "description": "Receives each card as a JSON POST. Plain http is allowed only to this machine.",
+          "examples": ["https://<installation-id>.webtrigger.atlassian.app/public/<token>"]
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Z_][A-Z0-9_]*$",
+          "description": "Name of an entry in secrets. With it, each card carries X-Redpact-Signature: sha256=<hex HMAC-SHA256 of the body>, so the receiver can tell cards from this machine apart from anything else sent to the address.",
+          "examples": ["REDPACT_SHARE_KEY"]
+        }
+      }
+    },
     "runtime": {
       "type": "object",
       "additionalProperties": false,

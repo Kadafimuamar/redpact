@@ -1,0 +1,48 @@
+{
+  "schema": "redpact.card/1",
+  "sentAt": "2026-12-16T09:00:00Z",
+  "checkout": "c1",
+  "repo": "payments",
+  "branch": "feat/PAY-142-retry",
+  "base": "main",
+  "head": "abc123",
+  "issues": [
+    "PAY-142",
+    "PAY-7"
+  ],
+  "verdict": {
+    "state": "blocked",
+    "reasons": [
+      "new_failures"
+    ]
+  },
+  "state": "review",
+  "version": 2,
+  "summary": "## Retry\n\nAdds retry with backoff to the payment client.",
+  "stale": false,
+  "newFailures": [
+    "unit"
+  ],
+  "conflicts": [],
+  "ahead": 2,
+  "behind": 0,
+  "files": {
+    "changed": 3,
+    "insertions": 40,
+    "deletions": 2
+  },
+  "commits": [
+    {
+      "sha": "abc123",
+      "message": "fix: retry PAY-7 too",
+      "author": "dev",
+      "at": "2026-12-16T08:30:00Z",
+      "verdict": "blocked"
+    }
+  ],
+  "delivery": {
+    "state": "none",
+    "into": "",
+    "url": ""
+  }
+}

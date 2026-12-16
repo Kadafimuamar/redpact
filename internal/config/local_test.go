@@ -38,6 +38,17 @@ func TestParseLocal(t *testing.T) {
 		{name: "secret name with a digit first", data: `{"secrets": {"1TOKEN": "x"}}`, wantErr: `secrets: name "1TOKEN" must match`},
 		{name: "empty secret value", data: `{"secrets": {"TOKEN": ""}}`, wantErr: `secrets: TOKEN is empty`},
 		{name: "secret that is not a string", data: `{"secrets": {"TOKEN": 1}}`, wantErr: "cannot unmarshal number"},
+		{name: "share", data: `{"share": {"url": "https://1.webtrigger.atlassian.app/public/t"}}`, want: Local{Share: &Share{URL: "https://1.webtrigger.atlassian.app/public/t"}}},
+		{
+			name: "signed share",
+			data: `{"secrets": {"SHARE_KEY": "k"}, "share": {"url": "https://x.example/in", "key": "SHARE_KEY"}}`,
+			want: Local{Secrets: map[string]string{"SHARE_KEY": "k"}, Share: &Share{URL: "https://x.example/in", Key: "SHARE_KEY"}},
+		},
+		{name: "share to this machine", data: `{"share": {"url": "http://127.0.0.1:9000/cards"}}`, want: Local{Share: &Share{URL: "http://127.0.0.1:9000/cards"}}},
+		{name: "plain http share", data: `{"share": {"url": "http://x.example/in"}}`, wantErr: "share.url must be an https:// address"},
+		{name: "share without url", data: `{"share": {}}`, wantErr: "share.url must be an https:// address"},
+		{name: "share key not in secrets", data: `{"share": {"url": "https://x.example", "key": "NOPE"}}`, wantErr: "share.key names NOPE, which is not in secrets"},
+		{name: "unknown share key", data: `{"share": {"url": "https://x.example", "token": "x"}}`, wantErr: `unknown field "token"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

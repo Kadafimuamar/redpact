@@ -151,6 +151,16 @@ func buildRuntime(ctx context.Context, s api.Started, p runtimeConfig, starter *
 		Events:    bus,
 	})
 	checkouts.UseReports(reports)
+	// Verdict cards leave the machine only when config.json names a
+	// receiver; it is read for each card.
+	sharer := report.NewSharer(report.ShareDeps{
+		Local:     st.Local,
+		Reports:   reports,
+		Checkouts: checkouts,
+		Clock:     systemClock{},
+		Log:       stderr,
+	})
+	go sharer.Follow(runCtx, bus)
 	// One launcher for every agent the runtime starts, so one runs per
 	// checkout whatever its role.
 	agents := launcher(home, bus)

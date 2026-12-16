@@ -167,6 +167,36 @@ Both can also be set for every repository on this machine in
 keys in a repository's settings win. Leave `report` out of a shared
 repository to let each reader choose.
 
+## Share verdicts with Jira
+
+Nothing Redpact records leaves your machine unless you ask for it. The
+`share` key of `~/.redpact/config.json` sends a small card to one address
+whenever a worktree's verdict, work report or delivery changes:
+
+```json
+{
+  "secrets": {"REDPACT_SHARE_KEY": "a long random string"},
+  "share": {
+    "url": "https://<installation-id>.webtrigger.atlassian.app/public/<token>",
+    "key": "REDPACT_SHARE_KEY"
+  }
+}
+```
+
+A card holds the repository folder's name, the branch, its commit subjects,
+the verdict and its reasons, the names of the tests the branch broke, the
+conflicting paths and the report's summary as plain text. It never holds
+logs, code, local values or secrets. With `key`, each card carries
+`X-Redpact-Signature: sha256=<HMAC-SHA256 of the body>` so the receiver can
+refuse anything else sent to the address. The runtime reads `config.json`
+for every card, so turning sharing on or off needs no restart.
+
+[`forge/`](../forge/README.md) is a Jira app that receives these cards: it
+shows each branch's verdict on the Jira issues its branch name and commit
+subjects mention (`feat/PAY-142-retry`), lists a project's agent work,
+makes it searchable with JQL (`redpactVerdict = blocked`) and answers
+questions about it through a Rovo agent.
+
 ## Agent instructions
 
 Agents learn how to work with Redpact from the redpact skill, and the agents

@@ -24,6 +24,8 @@ type Local struct {
 	// Delivery is this person's choice of the way of delivering offered
 	// first; a repository's settings win over it.
 	Delivery Delivery
+	// Share is where verdict cards go; nil keeps them on this machine.
+	Share *Share
 }
 
 type fileLocal struct {
@@ -33,6 +35,7 @@ type fileLocal struct {
 	Runtime  fileRuntime       `json:"runtime"`
 	Report   *fileReport       `json:"report"`
 	Delivery *fileDelivery     `json:"delivery"`
+	Share    *fileShare        `json:"share"`
 }
 
 type fileRuntime struct {
@@ -100,6 +103,11 @@ func ParseLocal(data []byte) (Local, error) {
 		return Local{}, err
 	}
 	local.Delivery = delivery
+	share, err := parseShare(raw.Share, raw.Secrets)
+	if err != nil {
+		return Local{}, err
+	}
+	local.Share = share
 	return local, nil
 }
 

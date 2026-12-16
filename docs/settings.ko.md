@@ -160,6 +160,34 @@ redpact env unset DATABASE_URL
 설정에 적은 키가 우선합니다. 여러 사람이 쓰는 저장소라면 `report`를 비워 두어
 읽는 사람이 각자 고르게 하세요.
 
+## Jira로 판정 공유하기
+
+Redpact가 기록한 것은 직접 켜기 전에는 이 컴퓨터를 떠나지 않습니다.
+`~/.redpact/config.json`의 `share` 키를 적으면, 워크트리의 판정이나 작업 보고서,
+머지 상태가 바뀔 때마다 작은 카드 하나를 지정한 주소로 보냅니다.
+
+```json
+{
+  "secrets": {"REDPACT_SHARE_KEY": "충분히 긴 무작위 문자열"},
+  "share": {
+    "url": "https://<installation-id>.webtrigger.atlassian.app/public/<token>",
+    "key": "REDPACT_SHARE_KEY"
+  }
+}
+```
+
+카드에는 저장소 폴더 이름, 브랜치, 커밋 제목, 판정과 그 이유, 브랜치가 깨뜨린
+테스트 이름, 충돌한 경로, 보고서 요약(일반 텍스트)이 들어갑니다. 로그, 코드,
+로컬 값, 비밀 값은 들어가지 않습니다. `key`를 적으면 카드마다
+`X-Redpact-Signature: sha256=<본문의 HMAC-SHA256>` 헤더가 붙어, 받는 쪽이 다른
+요청을 거절할 수 있습니다. 런타임은 카드를 보낼 때마다 `config.json`을 읽으므로
+켜고 끌 때 재시작할 필요가 없습니다.
+
+[`forge/`](../forge/README.md)는 이 카드를 받는 Jira 앱입니다. 브랜치 이름과
+커밋 제목에 적힌 Jira 이슈(`feat/PAY-142-retry`)에 판정을 보여 주고, 프로젝트의
+에이전트 작업을 한눈에 모으고, JQL(`redpactVerdict = blocked`)로 찾게 하고,
+Rovo 에이전트로 질문에 답합니다.
+
 ## 에이전트 지침
 
 에이전트는 redpact skill에서, Redpact가 띄우는 에이전트는 프롬프트와 같은
