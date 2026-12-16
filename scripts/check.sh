@@ -22,3 +22,10 @@ if [ -d web/node_modules ]; then
 else
 	echo "check: web skipped; run npm ci in web/ to check it"
 fi
+
+if [ -d forge/node_modules ]; then
+	echo "check: forge (node --test)"
+	npm --prefix forge test --silent
+else
+	echo "check: forge skipped; run npm ci in forge/ to check it"
+fi

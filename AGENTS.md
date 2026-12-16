@@ -52,6 +52,8 @@ plugin/        the entry skill as an Agent Plugins 1.0 plugin, listed by
                unpack it into its own cache for the agents it starts; it
                never writes it where people's agents read skills
 schema/        JSON Schema of the files people and agents write (settings, config, stack), embedded in the binary
+forge/         Redpact for Jira, a Forge app that receives the cards config.json's
+               share key sends; its own npm package, tested with `npm test`
 ```
 
 Packages in `internal/` fall in five tiers. A package imports only its own

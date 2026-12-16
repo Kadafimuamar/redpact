@@ -45,6 +45,9 @@ jobs:
       - run: npm ci
         working-directory: web
       - run: scripts/check.sh
+      # The Jira app is its own npm package.
+      - run: npm ci && npm test
+        working-directory: forge
       # The released binary embeds the dashboard; make sure that build works.
       - run: npm run build
         working-directory: web

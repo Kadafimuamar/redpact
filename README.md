@@ -42,6 +42,9 @@ a merge to have a Redpact-managed agent integrate the branch.
 - **Local and keyless.** Redpact runs on your machine and only drives the
   `claude` or `codex` CLI you are already signed in to. No API keys, no CI
   service.
+- **Evidence where the team plans.** Optionally, the [Jira app](forge/README.md)
+  shows each agent branch's verdict on the Jira issues it names. Only a
+  small signed card leaves your machine, and only once you turn sharing on.
 
 ## How it works
 

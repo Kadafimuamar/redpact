@@ -1,0 +1,91 @@
+# Redpact for Jira: shows the verdicts and work reports of coding-agent
+# worktrees, which a local Redpact runtime sends to the web trigger below
+# (config.json "share"), on the Jira issues their branches and commits name.
+modules:
+  webtrigger:
+    - key: redpact-cards
+      function: receive
+      response:
+        type: dynamic
+  jira:issuePanel:
+    - key: redpact-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Redpact
+      icon: resource:icons;redpact.svg
+  jira:projectPage:
+    - key: redpact-project-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Agent work (Redpact)
+      icon: resource:icons;redpact.svg
+  jira:entityProperty:
+    - key: redpact-issue-property
+      entityType: issue
+      propertyKey: redpact
+      values:
+        - path: verdict
+          type: string
+          searchAlias: redpactVerdict
+        - path: newFailures
+          type: number
+          searchAlias: redpactNewFailures
+        - path: updated
+          type: date
+          searchAlias: redpactUpdated
+  rovo:agent:
+    - key: redpact-review-agent
+      name: Redpact reviewer
+      description: Explains whether the coding-agent work on a Jira issue is safe to merge, from Redpact's test evidence.
+      prompt: resource:agent;prompt.md
+      conversationStarters:
+        - Is the agent work on this issue ready to merge?
+        - Which tests did the agent's branch break?
+        - Which issues in this project have blocked agent work?
+      actions:
+        - get-redpact-work
+  action:
+    - key: get-redpact-work
+      name: Get Redpact work
+      function: rovo-work
+      actionVerb: GET
+      description: Returns the Redpact verdicts and work reports of the agent branches linked to a Jira issue, or to every issue of a project.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: A Jira issue key such as PAY-142. Leave empty when a project key is given.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: A Jira project key such as PAY, to list the agent work of every issue in the project.
+  function:
+    - key: receive
+      handler: index.receive
+    - key: resolver
+      handler: index.resolver
+    - key: rovo-work
+      handler: index.rovoWork
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: agent
+    path: src/agent
+  - key: icons
+    path: static/icons
+app:
+  runtime:
+    name: nodejs22.x
+  # Replaced by `forge register`, which gives the app its own id.
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
