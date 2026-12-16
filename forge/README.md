@@ -47,17 +47,19 @@ flowchart LR
 ## Install
 
 You need Node.js 22 or later, the Forge CLI and a Jira Cloud site where you
-can install apps (a free [developer site](https://go.atlassian.com/cloud-dev)
-works).
+can install apps. The Rovo agent needs a site with Rovo: a Forge
+[demo site](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/)
+has it, a free developer site may not.
 
 ```sh
-npm install -g @forge/cli
+npm install -g @forge/cli@latest
 forge login
+forge site provision      # one demo site per developer, with Rovo, for 90 days
 cd forge
 npm ci
 forge register            # gives the app its own id in manifest.yml
 forge deploy
-forge install --product jira --site <your-site>.atlassian.net
+forge install --product jira --demo-site   # or --site <your-site>.atlassian.net
 ```
 
 Pick a long random key and give it to the app:
