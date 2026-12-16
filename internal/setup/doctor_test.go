@@ -18,7 +18,7 @@ func TestCheckGathersFacts(t *testing.T) {
 			"brew":  "/opt/homebrew/bin/brew",
 			"codex": "/bin/codex",
 		},
-		outputs: map[string]string{"git version": "git version 2.43.0\n"},
+		outputs: map[string]string{"git version": "git version 2.43.1\n"},
 	}
 	settings := fakeSettings{loaded: runner.Loaded{Settings: config.Settings{Tests: map[string]config.Def{
 		"unit": {Command: "go test ./..."},
@@ -28,7 +28,7 @@ func TestCheckGathersFacts(t *testing.T) {
 
 	got := svc.Check(context.Background(), "/repo")
 	want := Report{Checks: []Check{
-		{Name: "git", Kind: KindGit, Level: LevelOK, Version: "2.43.0", Path: "/usr/bin/git"},
+		{Name: "git", Kind: KindGit, Level: LevelOK, Version: "2.43.1", Path: "/usr/bin/git"},
 		{Name: "go", Kind: KindTool, Level: LevelOK, Path: "/usr/local/go/bin/go", UsedBy: []string{"unit"}},
 		{Name: "npm", Kind: KindTool, Level: LevelError, Detail: "not found on PATH", UsedBy: []string{"web"}, Install: "brew install node"},
 		{Name: "docker", Kind: KindDocker, Level: LevelOK, Detail: "unix:///docker.sock"},
