@@ -95,9 +95,14 @@ type Facts struct {
 	SettingsProblem string
 }
 
-// MinGit is the oldest git Redpact works with: the registry uses
-// `rev-parse --path-format`, added in 2.31.
-var MinGit = [2]int{2, 31}
+// MinGit is the oldest git Redpact works with. The floor is set by
+// `checkout --detach --end-of-options` (internal/git): git before 2.43.1
+// leaves --end-of-options in the argument list and fails with
+// "--detach does not take a path argument". Everything else Redpact runs
+// is older: `merge-tree --write-tree` needs 2.38, the for-each-ref
+// %(ahead-behind:) atom needs 2.41, and `rev-parse --path-format`
+// needs 2.31.
+var MinGit = [3]int{2, 43, 1}
 
 // AgentNames are the agent CLIs Redpact can start.
 var AgentNames = []string{"claude", "codex"}
@@ -283,31 +288,32 @@ func gitCheck(p Probe, platform Platform) Check {
 	case p.Err != "":
 		return fail("cannot run: " + p.Err)
 	}
-	version, major, minor, ok := gitVersion(p.Output)
+	version, major, minor, patch, ok := gitVersion(p.Output)
 	if !ok {
 		c.Level, c.Detail = LevelWarning, fmt.Sprintf("cannot read the version from %q", p.Output)
 		return c
 	}
 	c.Version = version
-	if major < MinGit[0] || (major == MinGit[0] && minor < MinGit[1]) {
-		return fail(fmt.Sprintf("%d.%d or later is needed", MinGit[0], MinGit[1]))
+	if major < MinGit[0] || (major == MinGit[0] && (minor < MinGit[1] || (minor == MinGit[1] && patch < MinGit[2]))) {
+		return fail(fmt.Sprintf("%d.%d.%d or later is needed", MinGit[0], MinGit[1], MinGit[2]))
 	}
 	c.Level = LevelOK
 	return c
 }
 
-var gitVersionLine = regexp.MustCompile(`^git version ((\d+)\.(\d+)[0-9A-Za-z.\-]*)`)
+var gitVersionLine = regexp.MustCompile(`^git version ((\d+)\.(\d+)(?:\.(\d+))?[0-9A-Za-z.\-]*)`)
 
 // gitVersion reads `git version` output such as "git version 2.39.5 (Apple
 // Git-154)".
-func gitVersion(out string) (version string, major, minor int, ok bool) {
+func gitVersion(out string) (version string, major, minor, patch int, ok bool) {
 	m := gitVersionLine.FindStringSubmatch(strings.TrimSpace(out))
 	if m == nil {
-		return "", 0, 0, false
+		return "", 0, 0, 0, false
 	}
 	major, _ = strconv.Atoi(m[2])
 	minor, _ = strconv.Atoi(m[3])
-	return m[1], major, minor, true
+	patch, _ = strconv.Atoi(m[4])
+	return m[1], major, minor, patch, true
 }
 
 func toolCheck(t ToolFact, platform Platform) Check {
