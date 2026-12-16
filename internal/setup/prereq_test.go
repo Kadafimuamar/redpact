@@ -80,7 +80,7 @@ func TestInstall(t *testing.T) {
 
 func TestDiagnose(t *testing.T) {
 	mac := Platform{OS: "darwin", Managers: []string{"brew"}}
-	goodGit := Probe{Path: "/usr/bin/git", Output: "git version 2.43.0 (Apple Git-150)"}
+	goodGit := Probe{Path: "/usr/bin/git", Output: "git version 2.43.1 (Apple Git-150)"}
 	docker := DockerFact{Addr: "unix:///var/run/docker.sock"}
 	agents := map[string]Probe{"claude": {Path: "/bin/claude"}}
 
@@ -93,7 +93,7 @@ func TestDiagnose(t *testing.T) {
 			Agents:   agents,
 		})
 		want := Report{OK: true, Checks: []Check{
-			{Name: "git", Kind: KindGit, Level: LevelOK, Version: "2.43.0", Path: "/usr/bin/git"},
+			{Name: "git", Kind: KindGit, Level: LevelOK, Version: "2.43.1", Path: "/usr/bin/git"},
 			{Name: "go", Kind: KindTool, Level: LevelOK, Path: "/bin/go", UsedBy: []string{"unit"}},
 			{Name: "docker", Kind: KindDocker, Level: LevelOK, Detail: "unix:///var/run/docker.sock"},
 			{Name: "agent", Kind: KindAgent, Level: LevelOK, Detail: "claude"},
@@ -125,7 +125,13 @@ func TestDiagnose(t *testing.T) {
 			name:  "too old",
 			git:   Probe{Path: "/usr/bin/git", Output: "git version 2.25.1"},
 			level: LevelError,
-			check: Check{Name: "git", Kind: KindGit, Level: LevelError, Path: "/usr/bin/git", Version: "2.25.1", Detail: "2.31 or later is needed", Install: "brew install git"},
+			check: Check{Name: "git", Kind: KindGit, Level: LevelError, Path: "/usr/bin/git", Version: "2.25.1", Detail: "2.43.1 or later is needed", Install: "brew install git"},
+		},
+		{
+			name:  "just below the floor",
+			git:   Probe{Path: "/usr/bin/git", Output: "git version 2.43.0"},
+			level: LevelError,
+			check: Check{Name: "git", Kind: KindGit, Level: LevelError, Path: "/usr/bin/git", Version: "2.43.0", Detail: "2.43.1 or later is needed", Install: "brew install git"},
 		},
 		{
 			name:  "unreadable version",
