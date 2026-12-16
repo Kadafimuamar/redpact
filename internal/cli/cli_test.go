@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -236,5 +237,128 @@ func TestServiceCommands(t *testing.T) {
 	}
 	if code := Run(context.Background(), []string{"serve", "x"}, env); code != ExitInput {
 		t.Fatalf("serve x: exit %d, want 2", code)
+	}
+}
+
+func TestCommandHelpPrintsOnlyThatCommand(t *testing.T) {
+	for _, name := range usageOrder {
+		var stdout, stderr bytes.Buffer
+		code := Run(context.Background(), []string{name, "--help"}, Env{Stdout: &stdout, Stderr: &stderr})
+		if code != ExitPassed {
+			t.Fatalf("%s --help: exit code = %d, want %d (stderr %q)", name, code, ExitPassed, stderr.String())
+		}
+		if got := strings.TrimSuffix(stdout.String(), "\n"); got != usageBlocks[name] {
+			t.Errorf("%s --help printed\n%s\nwant\n%s", name, got, usageBlocks[name])
+		}
+		if stderr.Len() != 0 {
+			t.Errorf("%s --help wrote to stderr: %q", name, stderr.String())
+		}
+	}
+}
+
+func TestCommandHelpAcceptsShortFlag(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := Run(context.Background(), []string{"env", "-h"}, Env{Stdout: &stdout, Stderr: &stderr}); code != ExitPassed {
+		t.Fatalf("exit code = %d, want %d (stderr %q)", code, ExitPassed, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "env unset <name>") {
+		t.Errorf("env -h printed %q", stdout.String())
+	}
+}
+
+// The full usage joins the same blocks the command help prints, and each
+// command's lines stay together: test, test --full and test <name>.
+func TestUsageJoinsBlocksInOrder(t *testing.T) {
+	var stdout bytes.Buffer
+	Run(context.Background(), []string{"help"}, Env{Stdout: &stdout})
+	got := stdout.String()
+	if !strings.Contains(got, usageText()) {
+		t.Fatalf("help printed\n%s\nwant it to contain\n%s", got, usageText())
+	}
+	testLine, fullLine := strings.Index(got, "  test  "), strings.Index(got, "  test --full")
+	exploreLine := strings.Index(got, "  explore start")
+	if testLine < 0 || fullLine < 0 || exploreLine < 0 {
+		t.Fatalf("help is missing a line:\n%s", got)
+	}
+	if fullLine < testLine || exploreLine < fullLine {
+		t.Errorf("explore sits between the test lines:\n%s", got)
+	}
+}
+
+// A value that reads --help or -h, such as a request body, is data: the
+// command runs instead of printing its usage.
+func TestHelpFlagInAValueIsNotAHelpRequest(t *testing.T) {
+	tests := []struct {
+		name    string
+		command string
+		args    []string
+		want    bool
+	}{
+		{name: "help", command: "test", args: []string{"--help"}, want: true},
+		{name: "short flag", command: "test", args: []string{"-h"}, want: true},
+		{name: "after another flag", command: "test", args: []string{"--full", "--help"}, want: true},
+		{name: "request body", command: "explore", args: []string{"curl", "-d", "--help", "http://localhost:8080/"}, want: false},
+		{name: "request json body", command: "explore", args: []string{"curl", "--json", "--help", "http://localhost:8080/"}, want: false},
+		{name: "header value", command: "explore", args: []string{"curl", "-H", "-h", "http://localhost:8080/"}, want: false},
+		{name: "summary text", command: "result", args: []string{"--summary", "--help"}, want: false},
+		{name: "note text", command: "explore", args: []string{"finish", "--note", "-h"}, want: false},
+		{name: "doctor switch", command: "doctor", args: []string{"--json", "--help"}, want: true},
+		{name: "after end of flags", command: "test", args: []string{"--", "--help"}, want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := hasHelpFlag(tt.command, tt.args); got != tt.want {
+				t.Fatalf("hasHelpFlag(%q, %q) = %t, want %t", tt.command, tt.args, got, tt.want)
+			}
+		})
+	}
+}
+
+// A boolean --json before --help still asks for the doctor's lines.
+func TestDoctorJSONHelpPrintsTheCommandsUsage(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := Run(context.Background(), []string{"doctor", "--json", "--help"}, Env{Stdout: &stdout, Stderr: &stderr}); code != ExitPassed {
+		t.Fatalf("exit code = %d, want %d (stderr %q)", code, ExitPassed, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "doctor [--json]") {
+		t.Errorf("printed no doctor usage:\n%s", stdout.String())
+	}
+}
+
+// A request body of --help reaches the command instead of printing usage.
+func TestRequestBodyThatReadsHelpRunsTheCommand(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	var got []string
+	env := Env{
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Explore: func(_ context.Context, _ string, args []string, _ io.Writer) error {
+			got = args
+			return nil
+		},
+	}
+
+	args := []string{"explore", "curl", "-d", "--help", "http://localhost:8080/"}
+	if code := Run(context.Background(), args, env); code != ExitPassed {
+		t.Fatalf("exit code = %d, want %d (stderr %q)", code, ExitPassed, stderr.String())
+	}
+	if strings.Contains(stdout.String(), "explore start") {
+		t.Errorf("printed the explore usage for a request body:\n%s", stdout.String())
+	}
+	if want := args[1:]; !reflect.DeepEqual(got, want) {
+		t.Errorf("command got %q, want %q", got, want)
+	}
+}
+
+// An unknown flag is still an input error, not a help request.
+func TestUnknownFlagIsStillAnError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := Run(context.Background(), []string{"test", "--nope"}, Env{Stdout: &stdout, Stderr: &stderr}); code != ExitInput {
+		t.Fatalf("exit code = %d, want %d", code, ExitInput)
+	}
+	stdout.Reset()
+	if code := Run(context.Background(), []string{"nonesuch", "--help"}, Env{Stdout: &stdout, Stderr: &stderr}); code != ExitInput {
+		t.Fatalf("unknown command with --help: exit code = %d, want %d", code, ExitInput)
 	}
 }

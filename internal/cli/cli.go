@@ -88,16 +88,29 @@ type Env struct {
 	Instructions func(ctx context.Context, dir string) string
 }
 
-const usage = `usage: redpact <command>
+const usageHeader = `usage: redpact <command>
 
 commands:
-  connect          connect this repository: install the agent skill in it
-  setup scan       guess test commands from the build files, as JSON
+`
+
+// usageOrder lists the commands in the order `redpact help` shows them.
+var usageOrder = []string{
+	"connect", "setup", "project", "status", "doctor", "test", "explore",
+	"result", "release", "app", "env", "context", "schema", "open", "serve",
+	"update", "version",
+}
+
+// usageBlocks holds each command's lines under the first word that runs it.
+// `redpact help` joins them and `redpact <command> --help` prints one, so
+// the two cannot drift apart.
+var usageBlocks = map[string]string{
+	"connect": `  connect          connect this repository: install the agent skill in it`,
+	"setup": `  setup scan       guess test commands from the build files, as JSON
   setup check <file>
                    run every test of proposed settings once and report
   setup apply <file> [--accept-failed] [--replace]
-                   write checked settings to .redpact/settings.json
-  project scan [<dir>...]
+                   write checked settings to .redpact/settings.json`,
+	"project": `  project scan [<dir>...]
                    read the repositories in dirs and draft a project's
                    service list from their Compose files, as JSON
   project check <file>
@@ -109,38 +122,54 @@ commands:
                    .redpact/stack.json, to commit
   project diagram <file.html>
                    keep a self-contained HTML page as the architecture
-                   diagram of this repository's project
-  status           print the worktree's setup, report and next step as JSON
-  doctor [--json]  check git, test tools, Docker and agent CLIs, and say
-                   how to install what is missing
-  test             run the tests the worktree's changes touch and print the
+                   diagram of this repository's project`,
+	"status": `  status           print the worktree's setup, report and next step as JSON`,
+	"doctor": `  doctor [--json]  check git, test tools, Docker and agent CLIs, and say
+                   how to install what is missing`,
+	"test": `  test             run the tests the worktree's changes touch and print the
                    verdict as JSON
-  explore start <title> | curl [options] URL | finish [--result pass|fail|observed] [--note text]
-                   record exploratory HTTP requests in the Tests tab
   test --full      run every default test; only this can make the verdict ready
-  test <name>...   run the named tests
-  result [--summary <text> | --summary-file <path>]
+  test <name>...   run the named tests`,
+	"explore": `  explore start <title> | curl [options] URL | finish [--result pass|fail|observed] [--note text]
+                   record exploratory HTTP requests in the Tests tab`,
+	"result": `  result [--summary <text> | --summary-file <path>]
                    print the worktree's work report as JSON, after
-                   submitting your summary of the work when one is given
-  release          remove the worktree's containers and workspace volume
-  app [start|stop] print, start or stop the repository's app running in
-                   a container at the tip of its base branch
-  env set <name>   keep a value for this repository's tests on this
+                   submitting your summary of the work when one is given`,
+	"release": `  release          remove the worktree's containers and workspace volume`,
+	"app": `  app [start|stop] print, start or stop the repository's app running in
+                   a container at the tip of its base branch`,
+	"env": `  env set <name>   keep a value for this repository's tests on this
                    machine, read from standard input
   env list         print the names of this repository's local values
-  env unset <name> remove a local value
-  context          print the version, the contract the entry skill
+  env unset <name> remove a local value`,
+	"context": `  context          print the version, the contract the entry skill
                    checks, the report settings and the person's
-                   instructions for this worktree
-  schema [settings|config|stack]
+                   instructions for this worktree`,
+	"schema": `  schema [settings|config|stack]
                    print the JSON Schema of .redpact/settings.json, the
                    machine's config.json or a project's stack.json, or
-                   list their names
-  open             open the web UI in a browser
-  serve            run the runtime (started for you by test and open)
-  update [--check] install the newest build of main, or with --check only
-                   say whether there is one
-  version          print the version`
+                   list their names`,
+	"open":  `  open             open the web UI in a browser`,
+	"serve": `  serve            run the runtime (started for you by test and open)`,
+	"update": `  update [--check] install the newest build of main, or with --check only
+                   say whether there is one`,
+	"version": `  version          print the version`,
+}
+
+// usageText is every command's lines, in usageOrder.
+func usageText() string {
+	var b strings.Builder
+	b.WriteString(usageHeader)
+	for i, name := range usageOrder {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString(usageBlocks[name])
+	}
+	return b.String()
+}
+
+var usage = usageText()
 
 // InputError is a command's mistake the caller can fix, such as a wrong
 // argument or the wrong folder: it exits 2.
@@ -151,6 +180,12 @@ func (e InputError) Unwrap() error { return e.Err }
 
 // Run runs one command and returns the process exit code.
 func Run(ctx context.Context, args []string, env Env) int {
+	if len(args) > 0 && hasHelpFlag(args[0], args[1:]) {
+		if block, ok := usageBlocks[args[0]]; ok {
+			fmt.Fprintln(env.Stdout, block)
+			return ExitPassed
+		}
+	}
 	if len(args) == 0 {
 		fmt.Fprintln(env.Stderr, usage)
 		return ExitInput
@@ -208,6 +243,44 @@ func Run(ctx context.Context, args []string, env Env) int {
 	default:
 		return argumentError(env.Stderr, "redpact", "unknown command", args[0], commandNames...)
 	}
+}
+
+// commandFlagValues holds, for each command that has any, the flags that take
+// the next token as their value, so a value that reads --help or -h is data,
+// not a help request. The keys are per command, and per subcommand where the
+// value belongs to that subcommand alone: `--json` is curl's request body in
+// `explore`, and a plain switch in `doctor`.
+var commandFlagValues = map[string]map[string]bool{
+	"explore curl": {
+		"-X": true, "--request": true,
+		"-H": true, "--header": true,
+		"-d": true, "--data": true, "--data-raw": true, "--json": true,
+	},
+	"explore finish": {"--result": true, "--note": true},
+	"result":         {"--summary": true, "--summary-file": true},
+}
+
+// hasHelpFlag says whether the flags ask for a command's usage. A flag's value
+// is skipped, so `explore curl -d '--help' URL` sends its request, and only
+// the flags of the command that follows are read.
+func hasHelpFlag(command string, args []string) bool {
+	values := commandFlagValues[command]
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if sub, ok := commandFlagValues[command+" "+arg]; ok {
+			values = sub
+			continue
+		}
+		switch {
+		case arg == "--":
+			return false
+		case arg == "--help" || arg == "-h":
+			return true
+		case values[arg]:
+			i++
+		}
+	}
+	return false
 }
 
 func test(ctx context.Context, args []string, env Env) int {
